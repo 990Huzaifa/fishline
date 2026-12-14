@@ -51,7 +51,6 @@ class PostController extends Controller
                 ->join('users', 'users.id', '=', 'posts.user_id')->orderBy('created_at', 'desc')
                 ->where('posts.user_id', $user->id)
                 ->where('posts.is_trophy', true)
-                ->where('posts.is_private', true)
                 ->where('posts.is_delete', false)
                 ->where('ref_id', null)
                 ->excludeRescoreVersions()
