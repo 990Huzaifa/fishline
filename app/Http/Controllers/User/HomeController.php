@@ -105,4 +105,73 @@ class HomeController extends Controller
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
+
+    public function Home(): JsonResponse
+    {
+        try{
+            $user = Auth::user();
+
+            // latest 5 posts
+            $latestPosts = Post::orderBy('created_at', 'desc')
+                ->where('ref_id', null)
+                ->where('is_delete', false)
+                ->where('is_public', true)
+                ->where('user_id', $user->id)
+                ->excludeRescoreVersions()
+                ->take(5)
+                ->get();
+
+            // latest 5 community posts
+            $latestCommunityPosts = Post::orderBy('created_at', 'desc')
+                ->where('ref_id', null)
+                ->where('is_delete', false)
+                ->where('is_public', true)
+                ->excludeRescoreVersions()
+                ->take(5)
+                ->get();
+
+            // top 5 high score posts
+            $topHighScorePosts = Post::orderBy('score', 'desc')
+                ->where('ref_id', null)
+                ->where('is_delete', false)
+                ->where('is_public', true)
+                ->where('user_id', $user->id)
+                ->excludeRescoreVersions()
+                ->take(5)
+                ->get();
+
+            // Leaderboard rank from this user's best trophy post score.
+            // Same filters as leaderboard(): higher scores sit above, ties share a rank.
+            // Example: scores 336, 335, 333 → the 335 post is rank 2.
+            $userBestScore = Post::where('user_id', $user->id)
+                ->where('is_delete', false)
+                ->where('ref_id', null)
+                ->where('is_trophy', true)
+                ->excludeRescoreVersions()
+                ->max('score');
+
+            $rank = null;
+            if ($userBestScore !== null) {
+                $rank = Post::where('is_delete', false)
+                    ->where('ref_id', null)
+                    ->where('is_trophy', true)
+                    ->excludeRescoreVersions()
+                    ->where('score', '>', $userBestScore)
+                    ->count() + 1;
+            }
+
+            return response()->json([
+                'latestPosts' => $latestPosts,
+                'latestCommunityPosts' => $latestCommunityPosts,
+                'topHighScorePosts' => $topHighScorePosts,
+                'rank' => $rank,
+            ]);
+
+        }catch(QueryException $e){
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+        catch(Exception $e){
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
 }

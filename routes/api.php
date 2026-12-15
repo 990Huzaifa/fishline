@@ -70,7 +70,7 @@ Route::prefix('admin')->group(function () {
 Route::get('leaderboard', [HomeController::class, 'leaderboard']);
 Route::post('signin-with-rackscore', [AuthController::class, 'signinWithRackscore']);   
 Route::middleware(['auth:sanctum'])->group(function () {
-    
+        Route::get('home', [HomeController::class, 'Home']);
         Route::put('delete-account', [AuthController::class, 'deleteUserAccount']);
         Route::post('get-location', [AuthController::class,'location']);
         Route::post('listen-from', [AuthController::class, 'listenFrom']);
