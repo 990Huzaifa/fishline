@@ -170,6 +170,7 @@ class PostController extends Controller
                 'scale' => 'nullable|string',
                 'state' => 'nullable|string',
                 'county' => 'nullable|string',
+                'released_or_kept' => 'nullable|string',
             ]
             : [
                 'title' => 'required|string',
@@ -197,6 +198,10 @@ class PostController extends Controller
                 'scale' => 'nullable|string',
                 'state' => 'nullable|string',
                 'county' => 'nullable|string',
+                'catch_method' => 'nullable|string',
+                'weight' => 'nullable|numeric',
+                'water_body' => 'nullable|string',
+                'released_or_kept' => 'nullable|string',
             ];
 
         $validator = Validator::make($request->all(), $rules, [
@@ -225,7 +230,11 @@ class PostController extends Controller
             'hunt_date.required' => 'Hunt date is required',
             'hunt_date.date' => 'Hunt date must be a valid date',
             'location.required' => 'Location is required',
-        ]);
+            'catch_method.string' => 'Catch method must be a string',
+            'weight.numeric' => 'Weight must be a number',
+            'water_body.string' => 'Water body must be a string',
+            'released_or_kept.string' => 'Released or kept must be a string',
+            ]);
 
         if ($validator->fails()) throw new Exception($validator->errors()->first(),400);
 
@@ -273,6 +282,9 @@ class PostController extends Controller
             'location' => $request->location ?? null,
             'notes' => $request->notes ?? null,
             'is_trophy' => $isRecent ? false : true,
+            'catch_method' => $request->catch_method ?? null,
+            'weight' => $request->weight ?? null,
+            'water_body' => $request->water_body ?? null,
         ]);
         $user->increment('analysis_count');
         $this->engagementTracking->recordScore($user);

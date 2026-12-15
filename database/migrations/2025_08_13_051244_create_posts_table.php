@@ -44,6 +44,10 @@ return new class extends Migration
             $table->longText('scale')->nullable();
             $table->longText('notes')->nullable();
             $table->longText('location')->nullable();
+            $table->longText('catch_method')->nullable();
+            $table->decimal('weight',8,2)->nullable();
+            $table->longText('water_body')->nullable();
+            $table->longText('released_or_kept')->nullable();
             $table->timestamps();
         });
     }

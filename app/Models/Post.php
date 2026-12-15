@@ -38,6 +38,10 @@ class Post extends Model
         'scale',
         'notes',
         'location',
+        'catch_method',
+        'weight',
+        'released_or_kept',
+        'water_body',
         'created_at',
     ];
 
