@@ -40,7 +40,7 @@ class ProfileController extends Controller
 
         // unique species caught count
         $uniqueSpecies = $user->post()->distinct()->pluck('species');
-        $user->unique_species_count = $uniqueSpecies->count();
+        $user->species_count = $uniqueSpecies->count();
 
         // best score of user from all posts
         $bestScore = $user->post()->max('score');
