@@ -38,6 +38,15 @@ class ProfileController extends Controller
         $user->catch_count = $catchCount;
 
 
+        // unique species caught count
+        $uniqueSpecies = $user->post()->distinct()->pluck('species');
+        $user->unique_species_count = $uniqueSpecies->count();
+
+        // best score of user from all posts
+        $bestScore = $user->post()->max('score');
+        $user->best_score = $bestScore;
+
+
         // get likes count from posts
         $likeCount = Post::where('user_id', $user->id)->where('is_public', true)->where('is_delete', false)->sum('like_count');
         $user->like_count = $likeCount;
