@@ -946,7 +946,10 @@ class PostController extends Controller
                 'users.full_name',
                 'users.avatar',
                 'users.username',
-                'users.is_premium',
+                'posts.catch_method',
+                'posts.weight',
+                'posts.water_body',
+                'posts.released_or_kept',
             ];
 
             /**
