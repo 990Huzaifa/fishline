@@ -69,12 +69,8 @@ class ProfileController extends Controller
                 'county' => 'nullable',
                 'phone' => 'nullable',
                 'species' => 'nullable|array',
-                'hunt_type' => 'nullable|array',
-                'starting_price' => 'nullable|numeric',
-                'highlight_photos' => 'nullable|array',
-                'highlight_photos.*' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg',
-                'existing_photos' => 'nullable|array',
-                'existing_photos.*' => 'nullable|string',
+                'city' => 'nullable|string|max:255',
+                'country' => 'nullable|string|max:255',
             ],[
                 'full_name.required' => 'Full name is required',
                 'full_name.string' => 'Full name must be a string',
@@ -89,70 +85,14 @@ class ProfileController extends Controller
 
                 'state.string' => 'State must be a string',
                 'state.max' => 'State must not exceed 255 characters',
-
-                'personal_site.url' => 'Personal site must be a valid URL',
-                'personal_site.max' => 'Personal site must not exceed 255 characters',
-
-                // outfitter validation
-                'species.array' => 'Species must be an array',
-                'hunt_type.array' => 'Hunt type must be an array',
-                'starting_price.numeric' => 'Starting price must be a number',
-                'highlight_photos.array' => 'Highlight photos must be an array',
-                'highlight_photos.*.image' => 'Each highlight photo must be an image',
-                'highlight_photos.*.mimes' => 'Each highlight photo must be a file of type: jpeg, png, jpg, gif, svg',
-                'highlight_photos.*.max' => 'Each highlight photo must not exceed 4MB',
             ]);
             if($validator->fails()){
                 return response()->json(["error" => $validator->errors()],422);
             }
-            /*
-            |--------------------------------------------------------------------------
-            | HANDLE HIGHLIGHT PHOTOS (FULL NEW LOGIC)
-            |--------------------------------------------------------------------------
-            */
-
-            $existingPhotosInDB = $user->highlight_photos ? explode(',', $user->highlight_photos) : [];
-            $keepPhotos = $request->existing_photos ?? [];     // frontend submitted existing paths
-            $newUploadedPhotos = [];
-
-            // 1. DELETE OLD IMAGES THAT ARE NOT IN existing_photos
-            if (!empty($existingPhotosInDB)) {
-                foreach ($existingPhotosInDB as $old) {
-                    if (!in_array($old, $keepPhotos)) {
-                        if (file_exists(public_path($old))) {
-                            // @unlink(public_path($old));
-                        }
-                        deleteImageFromPublic($old);
-                    }
-                }
-            }
-
-            // 2. UPLOAD NEW IMAGES & APPEND
-            if ($request->hasFile('highlight_photos')) {
-                foreach ($request->file('highlight_photos') as $image) {
-                        // upload to bucket before moving the uploaded temp file locally
-
-                    $uploadedImage = uploadImageToPublic(
-                        $image,
-                        'highlight-photos',
-                        'highlight-photos'
-                    );
-                    $newUploadedPhotos[] = $uploadedImage['path'];
-                }
-            }
-
-            // 3. MERGE: existing_kept + new_uploaded
-            $finalHighlightPhotos = array_merge($keepPhotos, $newUploadedPhotos);
-
-            // 4. CONVERT ARRAY → CSV STRING FOR DATABASE
-            $highlight_photos = implode(',', $finalHighlightPhotos);
-
-
-
+ 
 
             // handle species and hunt_type as json encoded string stored in longText fields
             $species = $request->has('species') ? json_encode($request->species) : null;
-            $hunt_type = $request->has('hunt_type') ? json_encode($request->hunt_type) : null;
 
             $user->update([
                 'full_name' => $request->full_name,
@@ -162,11 +102,10 @@ class ProfileController extends Controller
                 'personal_site' => $request->personal_site ?? null,
                 // outfitter fields
                 'county' => $request->county ?? null,
+                'city' => $request->city ?? null,
+                'country' => $request->country ?? null,
                 'phone' => $request->phone ?? null,
                 'species' => $species,
-                'hunt_type' => $hunt_type,
-                'starting_price' => $request->starting_price ?? null,
-                'highlight_photos' => $highlight_photos,
             ]);
             return response()->json([
                 'message' => 'Profile updated successfully',
