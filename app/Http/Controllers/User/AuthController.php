@@ -200,7 +200,6 @@ class AuthController extends Controller
             // Generate the username here
             $username = $this->generateUsername($request->full_name);
             // if not found the register a user with the provider data
-            DB::beginTransaction();
             if(!$user){
                 $user = User::create([
                     'email' => $request->email,
