@@ -18,7 +18,6 @@ return new class extends Migration
             $table->longText('bio')->nullable();
             $table->string('email',100)->unique()->nullable();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('state')->nullable();
             $table->string('password')->nullable();
             $table->string('avatar')->nullable();
             $table->string('personal_site')->nullable();
@@ -30,6 +29,10 @@ return new class extends Migration
             $table->bigInteger('analysis_count')->default(0);
             $table->enum('is_active', ['active', 'inactive'])->default('active');
             
+
+            $table->string('country')->nullable();
+            $table->string('city')->nullable();
+            $table->string('state')->nullable();
             $table->longText('county')->nullable();
             $table->string('phone')->nullable();
             $table->longText('species')->nullable();

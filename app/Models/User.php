@@ -24,16 +24,11 @@ class User extends Authenticatable
         'email',
         'avatar',
         'state',
-        
+        'city',
+        'country',
         'phone',
         'county',
         'species',
-        'hunt_type',
-        'starting_price',
-        'highlight_photos',
-        'is_premium',
-        'is_featured',
-
         'password',
         'personal_site',
         'google_id',

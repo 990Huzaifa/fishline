@@ -82,7 +82,11 @@ class AuthController extends Controller
                 'listen_from' => 'required',
 
                 'state' => 'nullable|string',
+                'city' => 'nullable|string',
+                'country' => 'nullable|string',
                 'county' => 'nullable|string',
+
+
                 'how_do_you_fish' => 'nullable|in:saltwater,freshwater,icefishing,all',
                 'measurement_unit' => 'nullable|in:metric,imperial',
                 'chase' => 'nullable|array',
@@ -96,6 +100,8 @@ class AuthController extends Controller
                 'listen_from.required' => 'Listen from is required',
 
                 'state.string' => 'State must be a string',
+                'city.string' => 'City must be a string',
+                'country.string' => 'Country must be a string',
                 'county.string' => 'County must be a string',
                 'how_do_you_fish.in' => 'How do you fish must be a valid value',
                 'measurement_unit.in' => 'Measurement unit must be a valid value',
@@ -117,6 +123,8 @@ class AuthController extends Controller
                 'fcm_token' => $request->fcm_token ?? null,
                 'listen_from' => $request->listen_from,
                 'state' => $request->state ?? null ,
+                'city' => $request->city ?? null ,
+                'country' => $request->country ?? null ,
                 'county' => $request->county ?? null,
             ]);
             UserPreference::create([
@@ -157,12 +165,22 @@ class AuthController extends Controller
                 'provider' => 'required|in:google,apple,facebook',
                 'email' => 'nullable|email',
                 'full_name' => 'required',
+                'city' => 'nullable|string',
+                'country' => 'nullable|string',
+                'county' => 'nullable|string',
+                'state' => 'nullable|string',
                 'device_id' => 'required',
                 'google_id' => 'required_if:provider,google',
                 'apple_id' => 'required_if:provider,apple',
                 'facebook_id' => 'required_if:provider,facebook',
+            ],[
+                'city.string' => 'City must be a string',
+                'country.string' => 'Country must be a string',
+                'county.string' => 'County must be a string',
+                'state.string' => 'State must be a string',
             ]);
             if($validator->fails()) throw new Exception($validator->errors()->first(),422);
+            DB::beginTransaction();
 
 
             $user = null;
@@ -195,6 +213,8 @@ class AuthController extends Controller
                     'facebook_id' => $request->facebook_id ?? null,
                     'fcm_token' => $request->fcm_token,
                     'state' => $request->state ?? null ,
+                    'city' => $request->city ?? null ,
+                    'country' => $request->country ?? null ,
                     'county' => $request->county ?? null,
                     'listen_from' => $request->listen_from ?? null,
                 ]);
@@ -215,7 +235,11 @@ class AuthController extends Controller
                 'apple_id' => $request->apple_id ?? null,
                 'facebook_id' => $request->facebook_id ?? null,
                 'listen_from' => $request->listen_from ?? null,
+                'city' => $request->city ?? null ,
+                'country' => $request->country ?? null ,
                 'last_login_at' => now(),
+                'city' => $request->city ?? null ,
+                'country' => $request->country ?? null ,
             ]);
 
             UserPreference::where('user_id', $user->id)->update([
@@ -262,9 +286,14 @@ class AuthController extends Controller
                 'full_name' => 'required',
                 'device_id' => 'required',
                 'listen_from' => 'required',
-
+                'city' => 'nullable|string',
+                'country' => 'nullable|string',
                 'state' => 'nullable|string',
                 'county' => 'nullable|string',
+                'city.string' => 'City must be a string',
+                'country.string' => 'Country must be a string',
+                'state.string' => 'State must be a string',
+                'county.string' => 'County must be a string',
                 'how_do_you_fish' => 'nullable|in:saltwater,freshwater,icefishing,all',
                 'measurement_unit' => 'nullable|in:metric,imperial',
                 'chase' => 'nullable|array',
@@ -277,6 +306,8 @@ class AuthController extends Controller
                 'full_name.required' => 'Full name is required',
                 'device_id.required' => 'Device ID is required',
                 'listen_from.required' => 'Listen from is required',
+                'city.string' => 'City must be a string',
+                'country.string' => 'Country must be a string',
                 'state.string' => 'State must be a string',
                 'county.string' => 'County must be a string',
                 'how_do_you_fish.in' => 'How do you fish must be a valid value',
@@ -295,6 +326,8 @@ class AuthController extends Controller
                     'device_id' => $request->device_id,
                     'listen_from' => $request->listen_from,
                     'state' => $request->state ?? null ,
+                    'city' => $request->city ?? null ,
+                    'country' => $request->country ?? null ,
                     'county' => $request->county ?? null,
                 ]);
                 UserPreference::create([
@@ -319,6 +352,10 @@ class AuthController extends Controller
                 'fcm_token' => $request->fcm_token,
                 'device_id' => $request->device_id,
                 'app_version' => $request->app_version ?? null,
+                'city' => $request->city ?? null ,
+                'country' => $request->country ?? null ,
+                'state' => $request->state ?? null ,
+                'county' => $request->county ?? null,
             ]);
             return response()->json(['token' => $token,'user' => $user], 200);
         }catch(QueryException $e){
