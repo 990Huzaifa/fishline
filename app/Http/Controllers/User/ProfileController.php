@@ -31,16 +31,12 @@ class ProfileController extends Controller
         $user = Auth::user();
         $followersCount = $user->followers()->count();
         $followingCount = $user->followings()->count();
-        $harvestCount = $user->post()->count();
+        $catchCount = $user->post()->count();
         
         $user->followers_count = $followersCount;
         $user->following_count = $followingCount;
-        $user->harvest_count = $harvestCount;
-        // $likesCount = $user->like()->count();
-        // $user->like_count = $likesCount;
+        $user->catch_count = $catchCount;
 
-        $premiumPlan = $user->premium()->where('status', 'active')->first();
-        $user->premium_plan = $premiumPlan;
 
         // get likes count from posts
         $likeCount = Post::where('user_id', $user->id)->where('is_public', true)->where('is_delete', false)->sum('like_count');
