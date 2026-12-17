@@ -133,4 +133,9 @@ class User extends Authenticatable
     {
         return $this->hasOne(UserEngagement::class, 'user_id', 'id');
     }
+
+    public function aiConversations()
+    {
+        return $this->hasMany(AiConversation::class, 'user_id', 'id');
+    }
 }

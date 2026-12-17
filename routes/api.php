@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use App\Http\Controllers\BotController;
+use App\Http\Controllers\User\AiChatController;
 use App\Http\Controllers\User\AuthController;
 use App\Http\Controllers\User\EngagementController;
 use App\Http\Controllers\User\HeatMapController;
@@ -141,6 +142,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::get('engagement', [EngagementController::class, 'show']);
         Route::put('engagement/paywall-dismiss', [EngagementController::class, 'dismissPaywall']);
         Route::post('engagement/feature-used', [EngagementController::class, 'featureUsed']);
+
+        Route::get('ai-chats', [AiChatController::class, 'index']);
+        Route::post('ai-chats', [AiChatController::class, 'store']);
+        Route::get('ai-chats/{id}', [AiChatController::class, 'show']);
+        Route::delete('ai-chats/{id}', [AiChatController::class, 'destroy']);
 
         // premium subscription
         Route::post('google/verify-premium', [PremiumController::class, 'verifyGoogle']);
