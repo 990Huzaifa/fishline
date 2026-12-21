@@ -149,7 +149,8 @@ class PostController extends Controller
         $user = Auth::user();
         $rules = $isRecent
             ? [
-                'score' => 'required',
+                'score' => 'nullable',
+                'is_score' => 'nullable',
                 'title' => 'nullable|string',
                 'image' => 'nullable|file|image|mimes:jpeg,png,jpg,gif,svg,heic,heif,image/heic,image/heif',
                 'images' => 'nullable|array|min:1',
@@ -182,6 +183,7 @@ class PostController extends Controller
                 'images' => 'nullable|array|min:1',
                 'images.*' => 'file|image|mimes:jpeg,png,jpg,gif,svg,heic,heif,image/heic,image/heif',
                 'score' => 'nullable',
+                'is_score' => 'nullable',
                 'analysis'=> 'nullable',
                 'ref_data' => 'nullable|array',
                 'ref_data.*.title' => 'nullable|string',
@@ -241,6 +243,7 @@ class PostController extends Controller
             ]);
 
         if ($validator->fails()) throw new Exception($validator->errors()->first(),400);
+        $this->assertScorePayload($request);
 
         $image = null;
         if ($request->hasFile('image')) {
@@ -290,9 +293,7 @@ class PostController extends Controller
             'weight' => $request->weight ?? null,
             'water_body' => $request->water_body ?? null,
         ]);
-        $user->increment('analysis_count');
-        $this->engagementTracking->recordScore($user);
-        $this->scoreAllowance->incrementUsage($user);
+        $this->recordScoreIfNeeded($request, $user);
 
         if(isset($request->ref_data)){
             $ref_data = $request->ref_data;
@@ -326,6 +327,28 @@ class PostController extends Controller
         $this->notifyPreviousTopScoreBeaten($post);
 
         return $post;
+    }
+
+    private function assertScorePayload(Request $request): void
+    {
+        if (!$request->boolean('is_score')) {
+            return;
+        }
+
+        if (!$request->filled('score') || !is_numeric($request->score)) {
+            throw new Exception('Score is required', 400);
+        }
+    }
+
+    private function recordScoreIfNeeded(Request $request, $user): void
+    {
+        if (!$request->boolean('is_score')) {
+            return;
+        }
+
+        $user->increment('analysis_count');
+        $this->engagementTracking->recordScore($user);
+        $this->scoreAllowance->incrementUsage($user);
     }
 
     /**
@@ -665,6 +688,7 @@ class PostController extends Controller
             'images' => 'nullable|array|min:1',
             'images.*' => 'file|image|mimes:jpeg,png,jpg,gif,svg,heic,heif,image/heic,image/heif',
             'score' => 'nullable',
+            'is_score' => 'nullable',
             'analysis'=> 'nullable',
             'ref_data' => 'nullable|array',
             'ref_data.*.title' => 'nullable|string',
@@ -710,6 +734,7 @@ class PostController extends Controller
         ]);
 
         if ($validator->fails()) throw new Exception($validator->errors()->first(),400);
+        $this->assertScorePayload($request);
 
         $image = null;
         if ($request->hasFile('image')) {
@@ -757,9 +782,7 @@ class PostController extends Controller
             'notes' => $request->notes ?? null,
             'is_trophy' => $is_trophy,
         ]);
-        $user->increment('analysis_count');
-        $this->engagementTracking->recordScore($user);
-        $this->scoreAllowance->incrementUsage($user);
+        $this->recordScoreIfNeeded($request, $user);
 
         if(isset($request->ref_data)){
             $ref_data = $request->ref_data;
@@ -844,6 +867,7 @@ class PostController extends Controller
                 );
             }
 
+            $request->merge(['is_score' => true]);
             $newPost = $this->createPostV2($request);
             $post->update(['linked_post_id' => $newPost->id]);
 
