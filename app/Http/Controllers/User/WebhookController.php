@@ -63,6 +63,9 @@ class WebhookController extends Controller
                 'has_auth_header' => $authHeader !== '',
                 'auth_source' => $authSource,
                 'auth_scheme' => $parsed['scheme'],
+                'received_header' => $authHeader,
+                'received_token' => $parsed['token'],
+                'expected_token' => $expected['token'],
             ]);
             return response()->json(['error' => 'Unauthorized'], 401);
         }
