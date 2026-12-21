@@ -51,19 +51,88 @@ class WebhookController extends Controller
 
     public function handleRevenueCat(Request $request): JsonResponse
     {
-        $expectedAuth = config('services.revenuecat.webhook_auth');
-        $authHeader = $request->header('Authorization');
+        $expectedAuth = trim((string) config('services.revenuecat.webhook_auth'));
+        [$authHeader, $authSource] = $this->revenueCatAuthorizationHeader($request);
+        $parsed = $this->parseAuthorizationHeader($authHeader);
+        $expected = $this->parseAuthorizationHeader($expectedAuth);
+        $schemeAllowed = $parsed['scheme'] === null || $parsed['scheme'] === 'bearer';
 
-        if (!$expectedAuth || $authHeader !== $expectedAuth) {
+        if (!$schemeAllowed || !$this->revenueCatAuthMatches($parsed['token'], $expected['token'])) {
             Log::error('RevenueCat webhook unauthorized', [
-                'has_auth_header' => (bool) $authHeader,
+                'has_expected_auth' => $expectedAuth !== '',
+                'has_auth_header' => $authHeader !== '',
+                'auth_source' => $authSource,
+                'auth_scheme' => $parsed['scheme'],
             ]);
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
-        ProcessRevenueCatWebhook::dispatch($request->all())->onQueue('revenuecat-webhooks');
+        $payload = $request->all();
+        $event = $payload['event'] ?? $payload;
+        if (is_array($event) && strtoupper((string) ($event['type'] ?? '')) === 'TEST') {
+            return response()->json(['status' => 'ok'], 200);
+        }
+
+        ProcessRevenueCatWebhook::dispatch($payload)->onQueue('revenuecat-webhooks');
 
         return response()->json(['status' => 'ok'], 200);
+    }
+
+    /**
+     * Authorization can arrive as the request header, or on Apache/CGI as a server variable.
+     * MDN format: Authorization: <auth-scheme> <authorization-parameters>
+     */
+    private function revenueCatAuthorizationHeader(Request $request): array
+    {
+        $candidates = [
+            'header' => $request->headers->get('Authorization'),
+            'authorization' => $request->header('Authorization'),
+            'http_authorization' => $request->server('HTTP_AUTHORIZATION'),
+            'redirect_http_authorization' => $request->server('REDIRECT_HTTP_AUTHORIZATION'),
+        ];
+
+        if (function_exists('apache_request_headers')) {
+            foreach (apache_request_headers() as $name => $value) {
+                if (strtolower((string) $name) === 'authorization') {
+                    $candidates['apache_request_headers'] = $value;
+                    break;
+                }
+            }
+        }
+
+        foreach ($candidates as $source => $value) {
+            if (is_string($value) && trim($value) !== '') {
+                return [trim($value), $source];
+            }
+        }
+
+        return ['', null];
+    }
+
+    private function parseAuthorizationHeader(string $header): array
+    {
+        $header = trim($header);
+        if ($header === '') {
+            return ['scheme' => null, 'token' => ''];
+        }
+
+        if (preg_match('/^([A-Za-z][A-Za-z0-9._-]*)\s+(.+)$/', $header, $matches)) {
+            return [
+                'scheme' => strtolower($matches[1]),
+                'token' => trim($matches[2]),
+            ];
+        }
+
+        return ['scheme' => null, 'token' => $header];
+    }
+
+    private function revenueCatAuthMatches(string $receivedToken, string $expectedToken): bool
+    {
+        if ($expectedToken === '' || $receivedToken === '') {
+            return false;
+        }
+
+        return hash_equals($expectedToken, $receivedToken);
     }
 
     public function decodeApple(Request $request): JsonResponse
