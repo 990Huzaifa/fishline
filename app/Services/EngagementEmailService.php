@@ -197,7 +197,10 @@ class EngagementEmailService
         }
 
         $hasActiveSubscription = $user->subscriptions()
-            ->where('status', 'active')
+            ->whereIn('status', ['active', 'trialing', 'canceled'])
+            ->where(function ($query) {
+                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
             ->exists();
 
         if ($hasActiveSubscription) {

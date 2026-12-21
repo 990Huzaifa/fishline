@@ -69,6 +69,11 @@ class User extends Authenticatable
         return $this->hasOne(Subscription::class, 'user_id', 'id');
     }
 
+    public function scoreAllowance()
+    {
+        return $this->hasOne(UserScoreAllowance::class, 'user_id', 'id');
+    }
+
 
     public function followers()
     {

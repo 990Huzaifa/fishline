@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\Subscription;
-use Illuminate\Support\Facades\Log;
+use App\Services\ScoreAllowanceService;
 
 class TrackSubscription extends Command
 {
@@ -20,26 +20,28 @@ class TrackSubscription extends Command
      *
      * @var string
      */
-    protected $description = 'Command description';
+    protected $description = 'Expire ended subscriptions and refresh score periods';
 
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(ScoreAllowanceService $scoreAllowance)
     {
-        $subscriptions = Subscription::where('status', 'active')->get();
-        $expiry_count = 0;
-        foreach ($subscriptions as $subscription) {
-            // check if the subscription is expired by expires_at date reached
-            if(Now()->greaterThan($subscription->expires_at)) {
-                $expiry_count++;
-                $subscription->status = 'expired';
-                $subscription->save();
+        $subscriptions = Subscription::whereIn('status', ['active', 'canceled'])
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->get();
 
-                // notify user by email
-                // $user = $subscription->user;
-                // Mail::to($user->email)->send(new SubscriptionExpired($user));
+        foreach ($subscriptions as $subscription) {
+            $subscription->status = 'expired';
+            $subscription->is_trial = false;
+            $subscription->save();
+
+            if ($subscription->plan_id) {
+                $scoreAllowance->expireSubscription($subscription);
             }
         }
+
+        $scoreAllowance->refreshDuePeriods();
     }
 }

@@ -13,15 +13,21 @@ use Exception;
 use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\ScoreAllowanceService;
 
 
 class ProfileController extends Controller
 {
 
     protected $notificationService;
-    public function __construct(NotificationService $notificationService)
-    {
+    protected ScoreAllowanceService $scoreAllowance;
+
+    public function __construct(
+        NotificationService $notificationService,
+        ScoreAllowanceService $scoreAllowance
+    ) {
         $this->notificationService = $notificationService;
+        $this->scoreAllowance = $scoreAllowance;
     }
 
 
@@ -50,6 +56,7 @@ class ProfileController extends Controller
         // get likes count from posts
         $likeCount = Post::where('user_id', $user->id)->where('is_public', true)->where('is_delete', false)->sum('like_count');
         $user->like_count = $likeCount;
+        $user->scoring = $this->scoreAllowance->snapshot($user);
 
         return response()->json($user);
     }

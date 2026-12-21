@@ -18,6 +18,7 @@ use App\Models\PostLike;
 use App\Models\PostComment;
 use App\Services\EngagementTrackingService;
 use App\Services\NotificationService;
+use App\Services\ScoreAllowanceService;
 
 class PostController extends Controller
 {
@@ -27,13 +28,16 @@ class PostController extends Controller
     // connect firebase service
     protected $notificationService;
     protected EngagementTrackingService $engagementTracking;
+    protected ScoreAllowanceService $scoreAllowance;
 
     public function __construct(
         NotificationService $notificationService,
-        EngagementTrackingService $engagementTracking
+        EngagementTrackingService $engagementTracking,
+        ScoreAllowanceService $scoreAllowance
     ) {
         $this->notificationService = $notificationService;
         $this->engagementTracking = $engagementTracking;
+        $this->scoreAllowance = $scoreAllowance;
     }
 
 
@@ -288,6 +292,7 @@ class PostController extends Controller
         ]);
         $user->increment('analysis_count');
         $this->engagementTracking->recordScore($user);
+        $this->scoreAllowance->incrementUsage($user);
 
         if(isset($request->ref_data)){
             $ref_data = $request->ref_data;
@@ -754,6 +759,7 @@ class PostController extends Controller
         ]);
         $user->increment('analysis_count');
         $this->engagementTracking->recordScore($user);
+        $this->scoreAllowance->incrementUsage($user);
 
         if(isset($request->ref_data)){
             $ref_data = $request->ref_data;

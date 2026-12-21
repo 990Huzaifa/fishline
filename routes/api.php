@@ -8,6 +8,7 @@ use App\Http\Controllers\User\EngagementController;
 use App\Http\Controllers\User\HeatMapController;
 use App\Http\Controllers\User\HomeController;
 use App\Http\Controllers\User\NotificationController;
+use App\Http\Controllers\User\PlanController;
 use App\Http\Controllers\User\LeadController;
 use App\Http\Controllers\User\PostController;
 use App\Http\Controllers\User\PaymentController;
@@ -69,9 +70,11 @@ Route::prefix('admin')->group(function () {
 });
 
 Route::get('leaderboard', [HomeController::class, 'leaderboard']);
+Route::get('plans', [PlanController::class, 'index']);
 Route::post('signin-with-rackscore', [AuthController::class, 'signinWithRackscore']);   
 Route::middleware(['auth:sanctum'])->group(function () {
         Route::get('home', [HomeController::class, 'Home']);
+        Route::get('scoring', [PlanController::class, 'scoring']);
         Route::put('delete-account', [AuthController::class, 'deleteUserAccount']);
         Route::post('get-location', [AuthController::class,'location']);
         Route::post('listen-from', [AuthController::class, 'listenFrom']);

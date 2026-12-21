@@ -2,8 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\ScoreAllowanceService;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,7 +25,7 @@ class ProcessRevenueCatWebhook implements ShouldQueue
         $this->payload = $payload;
     }
 
-    public function handle(): void
+    public function handle(ScoreAllowanceService $scoreAllowance): void
     {
         $event = $this->payload['event'] ?? $this->payload;
 
@@ -48,7 +50,8 @@ class ProcessRevenueCatWebhook implements ShouldQueue
         }
 
         $productId = $event['product_id'] ?? null;
-        $plan = $this->normalizePlan($productId);
+        $scorePlan = Plan::matchProduct($productId);
+        $plan = $scorePlan ? $scorePlan->slug : $this->normalizePlan($productId);
         $transactionId = $event['original_transaction_id']
             ?? $event['transaction_id']
             ?? null;
@@ -59,7 +62,11 @@ class ProcessRevenueCatWebhook implements ShouldQueue
         }
 
         $platform = $this->mapPlatform($event['store'] ?? null);
-        $renewalPeriod = $this->mapRenewalPeriod($plan ?? $productId);
+        $renewalPeriod = $scorePlan
+            ? $this->mapScoreRenewalPeriod($scorePlan)
+            : $this->mapRenewalPeriod($plan ?? $productId);
+        $isTrialConversion = filter_var($event['is_trial_conversion'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $isTrial = strtoupper((string) ($event['period_type'] ?? '')) === 'TRIAL' && !$isTrialConversion;
 
         $subscription = null;
         if ($transactionId) {
@@ -88,17 +95,27 @@ class ProcessRevenueCatWebhook implements ShouldQueue
                     'user_id' => $user->id,
                     'plan' => $plan,
                     'platform' => $platform,
-                    'status' => 'active',
+                    'status' => $isTrial ? 'trialing' : 'active',
+                    'is_trial' => $isTrial,
                     'renewal_period' => $renewalPeriod,
                     'transaction_id' => $transactionId,
                     'expires_at' => $expiresAt,
+                    'trial_ends_at' => $isTrial ? $expiresAt : ($subscription?->trial_ends_at),
                     'canceled_at' => null,
                 ];
+
+                if ($scorePlan) {
+                    $data['plan_id'] = $scorePlan->id;
+                }
 
                 if ($subscription) {
                     $subscription->update($data);
                 } else {
-                    Subscription::create($data);
+                    $subscription = Subscription::create($data);
+                }
+
+                if ($scorePlan) {
+                    $scoreAllowance->syncFromWebhook($user, $subscription->fresh(), $event);
                 }
                 break;
 
@@ -112,6 +129,7 @@ class ProcessRevenueCatWebhook implements ShouldQueue
                 }
                 $subscription->update([
                     'status' => 'canceled',
+                    'is_trial' => false,
                     'canceled_at' => now(),
                     'expires_at' => $expiresAt ?? $subscription->expires_at,
                 ]);
@@ -127,8 +145,12 @@ class ProcessRevenueCatWebhook implements ShouldQueue
                 }
                 $subscription->update([
                     'status' => 'expired',
+                    'is_trial' => false,
                     'expires_at' => $expiresAt ?? now(),
                 ]);
+                if ($subscription->plan_id) {
+                    $scoreAllowance->expireSubscription($subscription->fresh());
+                }
                 break;
 
             default:
@@ -222,6 +244,15 @@ class ProcessRevenueCatWebhook implements ShouldQueue
             'PLAY_STORE', 'GOOGLE', 'GOOGLE_PLAY' => 'google',
             'APP_STORE', 'APPLE', 'MAC_APP_STORE', 'IOS' => 'apple',
             default => 'apple',
+        };
+    }
+
+    private function mapScoreRenewalPeriod(Plan $plan): string
+    {
+        return match ($plan->billing_interval) {
+            'week' => 'weekly',
+            'year' => 'yearly',
+            default => 'monthly',
         };
     }
 

@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Services\EngagementTrackingService;
 use App\Services\MailingApiService;
+use App\Services\ScoreAllowanceService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Str;
@@ -26,13 +27,16 @@ class AuthController extends Controller
 {
     protected EngagementTrackingService $engagementTracking;
     protected MailingApiService $mailingApi;
+    protected ScoreAllowanceService $scoreAllowance;
 
     public function __construct(
         EngagementTrackingService $engagementTracking,
-        MailingApiService $mailingApi
+        MailingApiService $mailingApi,
+        ScoreAllowanceService $scoreAllowance
     ) {
         $this->engagementTracking = $engagementTracking;
         $this->mailingApi = $mailingApi;
+        $this->scoreAllowance = $scoreAllowance;
     }
 
     public function signin(Request $request): JsonResponse
@@ -65,7 +69,11 @@ class AuthController extends Controller
 
             $this->engagementTracking->recordLogin($user);
 
-            return response()->json(['token' => $token,'user' => $user], 200);
+            return response()->json([
+                'token' => $token,
+                'user' => $user,
+                'scoring' => $this->scoreAllowance->snapshot($user),
+            ], 200);
         }catch(Exception $e){
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         }
@@ -133,6 +141,7 @@ class AuthController extends Controller
                 'measurement_unit' => $request->measurement_unit ?? 'imperial',
                 'chase' => $request->chase ?? null,
             ]);
+            $this->scoreAllowance->grantFreeScore($user);
             DB::commit();
 
             try {
@@ -223,6 +232,7 @@ class AuthController extends Controller
                     'measurement_unit' => $request->measurement_unit ?? 'imperial',
                     'chase' => $request->chase ?? null,
                 ]);
+                $this->scoreAllowance->grantFreeScore($user);
             }
             $user->tokens()->delete();
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -265,7 +275,12 @@ class AuthController extends Controller
                 }
             }
 
-            return response()->json(['token' => $token,'user' => $user,'already_registered' => $already_registered], 200);
+            return response()->json([
+                'token' => $token,
+                'user' => $user,
+                'already_registered' => $already_registered,
+                'scoring' => $this->scoreAllowance->snapshot($user),
+            ], 200);
         }catch(QueryException $e){
             DB::rollBack();
             return response()->json(['DB error' => $e->getMessage()], 500);
@@ -335,6 +350,7 @@ class AuthController extends Controller
                     'measurement_unit' => $request->measurement_unit ?? 'imperial',
                     'chase' => $request->chase ?? null,
                 ]);
+                $this->scoreAllowance->grantFreeScore($user);
 
                 // update fishline_id  by api POST https://rackscore.techvince.com/api/connect-fishline with bearer token
                 $response = Http::withHeaders([
@@ -356,7 +372,11 @@ class AuthController extends Controller
                 'state' => $request->state ?? null ,
                 'county' => $request->county ?? null,
             ]);
-            return response()->json(['token' => $token,'user' => $user], 200);
+            return response()->json([
+                'token' => $token,
+                'user' => $user,
+                'scoring' => $this->scoreAllowance->snapshot($user),
+            ], 200);
         }catch(QueryException $e){
             return response()->json(['DB error' => $e->getMessage()], 500);
         }catch(Exception $e){
@@ -395,7 +415,11 @@ class AuthController extends Controller
 
             $this->engagementTracking->recordLogin($user);
 
-            return response()->json(['token' => $token,'user' => $user], 200);
+            return response()->json([
+                'token' => $token,
+                'user' => $user,
+                'scoring' => $this->scoreAllowance->snapshot($user),
+            ], 200);
 
         }catch(Exception $e){
             return response()->json(['error' => $e->getMessage()], $e->getCode());
