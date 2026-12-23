@@ -110,17 +110,34 @@ class ScoreAllowanceService
         }
 
         if ($allowance->subscription_id && (int) $allowance->subscription_id !== (int) $subscription->id) {
-            return;
+            $linked = Subscription::find($allowance->subscription_id);
+            if ($linked && $this->subscriptionEntitled($linked)) {
+                return;
+            }
         }
 
-        $this->revertToFree($allowance);
+        $this->expirePaidScores($allowance);
     }
 
     public function refreshDuePeriods(): void
     {
         UserScoreAllowance::with(['plan', 'subscription.scorePlan'])
-            ->whereNotNull('period_ends_at')
-            ->where('period_ends_at', '<=', now())
+            ->where(function ($query) {
+                $query->where(function ($period) {
+                    $period->whereNotNull('period_ends_at')
+                        ->where('period_ends_at', '<=', now());
+                })->orWhereHas('subscription', function ($subscription) {
+                    $subscription->whereNotNull('expires_at')
+                        ->where('expires_at', '<=', now());
+                })->orWhere(function ($paid) {
+                    $paid->whereHas('plan', function ($plan) {
+                        $plan->where('slug', '!=', 'free');
+                    })->where(function ($missing) {
+                        $missing->whereNull('subscription_id')
+                            ->orWhereDoesntHave('subscription');
+                    });
+                });
+            })
             ->orderBy('id')
             ->chunkById(100, function ($allowances) {
                 foreach ($allowances as $allowance) {
@@ -153,6 +170,11 @@ class ScoreAllowanceService
     {
         $allowance->loadMissing(['plan', 'subscription.scorePlan']);
 
+        if ($this->isPaidPlan($allowance->plan) && !$this->subscriptionEntitled($allowance->subscription)) {
+            $this->expirePaidScores($allowance);
+            return;
+        }
+
         for ($i = 0; $i < 24; $i++) {
             if (!$allowance->period_ends_at || $allowance->period_ends_at->isFuture()) {
                 return;
@@ -161,32 +183,49 @@ class ScoreAllowanceService
             $subscription = $allowance->subscription;
             $plan = $allowance->plan;
 
-            if ($plan && $plan->slug === 'yearly' && $this->subscriptionEntitled($subscription)) {
-                $start = $allowance->period_ends_at->copy();
-                $subscriptionEnd = Carbon::parse($subscription->expires_at);
-                if ($start->gte($subscriptionEnd)) {
-                    $this->revertToFree($allowance);
-                    return;
-                }
-
-                $end = $start->copy()->addMonth();
-                if ($end->greaterThan($subscriptionEnd)) {
-                    $end = $subscriptionEnd->copy();
-                }
-
-                $allowance->update([
-                    'scores_limit' => $plan->score_limit,
-                    'scores_used' => 0,
-                    'period_starts_at' => $start,
-                    'period_ends_at' => $end,
-                ]);
-                $allowance->refresh();
-                continue;
+            if (!$this->isPaidPlan($plan) || !$this->subscriptionEntitled($subscription)) {
+                $this->expirePaidScores($allowance);
+                return;
             }
 
-            $this->revertToFree($allowance);
-            return;
+            $start = $allowance->period_ends_at->copy();
+            $subscriptionEnd = Carbon::parse($subscription->expires_at);
+            if ($start->gte($subscriptionEnd)) {
+                $this->expirePaidScores($allowance);
+                return;
+            }
+
+            $end = $this->scorePeriodEnd($plan, $start, $subscriptionEnd);
+            if ($end->greaterThan($subscriptionEnd)) {
+                $end = $subscriptionEnd->copy();
+            }
+
+            $allowance->update([
+                'scores_limit' => $this->nextPeriodLimit($plan, $allowance),
+                'scores_used' => 0,
+                'period_starts_at' => $start,
+                'period_ends_at' => $end,
+            ]);
+            $allowance->refresh()->load(['plan', 'subscription.scorePlan']);
         }
+    }
+
+    private function nextPeriodLimit(Plan $plan, UserScoreAllowance $allowance): int
+    {
+        $limit = (int) $plan->score_limit;
+
+        if (!$plan->scores_rollover) {
+            return $limit;
+        }
+
+        $unused = max(0, (int) $allowance->scores_limit - (int) $allowance->scores_used);
+
+        return $limit + $unused;
+    }
+
+    private function isPaidPlan(?Plan $plan): bool
+    {
+        return $plan && $plan->slug !== 'free';
     }
 
     private function subscriptionEntitled(?Subscription $subscription): bool
@@ -210,16 +249,22 @@ class ScoreAllowanceService
         return true;
     }
 
-    private function revertToFree(UserScoreAllowance $allowance): void
+    private function expirePaidScores(UserScoreAllowance $allowance): void
     {
+        $allowance->loadMissing('plan');
+
+        if (!$this->isPaidPlan($allowance->plan)) {
+            return;
+        }
+
         $free = Plan::free();
-        $used = $allowance->free_score_used ? 1 : 0;
 
         $allowance->update([
             'plan_id' => $free->id,
             'subscription_id' => null,
-            'scores_limit' => $free->score_limit,
-            'scores_used' => $used,
+            'scores_limit' => 0,
+            'scores_used' => 0,
+            'free_score_used' => true,
             'period_ends_at' => null,
         ]);
     }
@@ -258,7 +303,8 @@ class ScoreAllowanceService
         $subscription = $allowance->subscription;
 
         $periodOpen = $allowance->period_ends_at === null || $allowance->period_ends_at->isFuture();
-        $remaining = $periodOpen
+        $paidExpired = $this->isPaidPlan($plan) && !$this->subscriptionEntitled($subscription);
+        $remaining = ($periodOpen && !$paidExpired)
             ? max(0, (int) $allowance->scores_limit - (int) $allowance->scores_used)
             : 0;
 

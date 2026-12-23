@@ -6,6 +6,7 @@ use App\Models\Premium;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\GoogleAuthService;
+use App\Services\ScoreAllowanceService;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -371,6 +372,7 @@ class ProcessGoogleNotification implements ShouldQueue
                     $subscription->update([
                         'status' => 'expired',
                     ]);
+                    app(ScoreAllowanceService::class)->expireSubscription($subscription->fresh());
                 }
                 break;
         }

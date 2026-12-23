@@ -148,9 +148,7 @@ class ProcessRevenueCatWebhook implements ShouldQueue
                     'is_trial' => false,
                     'expires_at' => $expiresAt ?? now(),
                 ]);
-                if ($subscription->plan_id) {
-                    $scoreAllowance->expireSubscription($subscription->fresh());
-                }
+                $scoreAllowance->expireSubscription($subscription->fresh());
                 break;
 
             default:
